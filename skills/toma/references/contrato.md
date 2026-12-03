@@ -18,15 +18,35 @@ window.__toma = {
 | Campo del evento | Qué hace |
 |---|---|
 | `t` o `beat` + `mas` | cuándo (segundos, o relativo a un beat de toma.json) |
-| `efecto` | `golpe`, `aterrizaje`, `clic`, `tecla`, `vidrio`, `pop`, `aire`, `papel`, `subida`, `brillo`, `aviso`, o uno propio de sonido.json |
+| `efecto` | un material (ver abajo) o un efecto propio de sonido.json |
 | `pan`, `pan_a` | −1 a 1; con `pan_a` el sonido barre de un lado al otro mientras dura (whooshes que cruzan) |
 | `db`, `intensidad` | ganancia extra; intensidad 0–1 también lo hace más opaco o más brillante |
-| `largo` | duración en `aire`, `subida` y `papel`; cola en `golpe` y `vidrio` |
-| `tono`, `f` | `tono` escala la afinación (1 = natural); `f` fija la nota en Hz de `vidrio`, `brillo` y `aviso` (afinalas a la tonalidad del tema) |
-| `doble` | `clic` con bajada y subida (mouse) |
 | `sala` | envío a la sala compartida (0 seco, 0,5 lejano) |
+| `ritmo`, `acentos` | repite el efecto: `[0, 0.25, …]` en segundos (con `acentos` en dB por golpe) o `{ patron: "X..xX..x", bpm: 120, por_pulso: 4, debil_db: -6 }` |
+| cualquier otro | parámetro del material: `largo`, `tono`, `f`, `animo`, `golpe`, `notas`… |
 
-Una `subida` termina donde está el golpe: ubicala en `t_golpe − largo`.
+Parámetros por material (`tono` escala la afinación en todos los que la tienen; 1 = natural):
+
+| Material | Parámetros |
+|---|---|
+| `golpe`, `aterrizaje` | `largo` (cola del golpe) |
+| `clic` | `doble` (bajada y subida de mouse) |
+| `vidrio`, `brillo`, `aviso` | `f` (nota en Hz: afinala a la tonalidad del tema), `largo`; `aviso` también `intervalo` |
+| `aire` | `largo`, `desde`, `hasta` (Hz del barrido), `forma` (dónde cae el pico, 0–1) |
+| `papel`, `subida` | `largo` |
+| `silbato` | `patron`: `corto`, `largo`, `doble`, `final` (o `largo` en s para un pitazo a medida) |
+| `pelota` | `golpe`: `pie`, `pique`, `cabeza`, `palo` |
+| `red` | `largo` |
+| `bombo` | `apagado` (más corto) |
+| `caja` | `largo` (bordona) |
+| `redoble` | `largo` (lo que dura el redoble), `remate` (false: sin golpe final) |
+| `hinchada` | `animo`: `murmullo`, `aliento` (con `bpm`), `ovacion`, `gol`, `uh`; `largo` |
+| `aplauso` | `densidad` (palmas por segundo: 6 pocos, 40 tribuna), `largo` |
+| `moneda` | `f`, `intervalo`, `timbre` |
+| `salto` | `desde`, `hasta` (Hz; si desde > hasta, cae), `largo` |
+| `motivo` | `notas` (semitonos sobre `f`), `paso` (s entre notas), `acorde` (todas juntas), `timbre`: `madera`, `vidrio`, `pulso`, `cuerda`; `largo` |
+
+Una `subida` y un `redoble` terminan donde está el golpe: ubicalos en `t_golpe − largo`.
 
 Reglas del contrato (las verifica `toma check`):
 

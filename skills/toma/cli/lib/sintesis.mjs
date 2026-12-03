@@ -87,6 +87,69 @@ function barrido(n, fDeT, rnd) {
   return y;
 }
 
+// Envolvente con sostén (segundos): sube en a, cae a s en d, se sostiene y suelta en r al final.
+export function adsr(n, a, d, s, r) {
+  const e = new Float32Array(n), nr = Math.round(r * SR), ia = Math.max(1, Math.round(a * SR)), id = Math.max(1, Math.round(d * SR));
+  for (let i = 0; i < n; i++) {
+    let v = i < ia ? i / ia : i < ia + id ? 1 - (1 - s) * ((i - ia) / id) : s;
+    if (i > n - nr) v *= (n - i) / nr;
+    e[i] = v;
+  }
+  return e;
+}
+// Oscilador con forma: 'seno', o 'cuadrada' y 'sierra' suavizadas con tanh (sin aliasing áspero en agudos).
+function oscilador(n, fDeT, forma = 'seno', dureza = 3) {
+  const y = new Float32Array(n);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    ph += (2 * Math.PI * fDeT(i / SR)) / SR;
+    const s = Math.sin(ph);
+    y[i] = forma === 'cuadrada' ? Math.tanh(s * dureza) / Math.tanh(dureza)
+      : forma === 'sierra' ? Math.tanh((s + 0.5 * Math.sin(2 * ph) + 0.33 * Math.sin(3 * ph)) * dureza * 0.5) : s;
+  }
+  return y;
+}
+// Formantes de vocales para voces y multitudes: [F1, F2, F3] en Hz.
+const VOCALES = { a: [750, 1250, 2600], o: [500, 900, 2500], u: [350, 750, 2400], e: [520, 1800, 2550] };
+function formantes(x, vocal = 'a', mezcla = [1, 0.6, 0.25]) {
+  const [f1, f2, f3] = VOCALES[vocal] || VOCALES.a, y = new Float32Array(x.length);
+  [[f1, 6], [f2, 8], [f3, 10]].forEach(([f, q], k) => sumar(y, biquad(x, 'bp', f, q), mezcla[k]));
+  return y;
+}
+// Granos: llama a grano(rnd) muchas veces repartidas en n muestras, con densidad por segundo y forma de nube.
+function nube(n, densidad, grano, rnd, formaDeT = () => 1) {
+  const y = new Float32Array(n), total = Math.max(1, Math.round((densidad * n) / SR));
+  for (let g = 0; g < total; g++) {
+    const i0 = Math.floor(rnd() * n), peso = formaDeT(i0 / n);
+    if (peso <= 0.001) continue;
+    sumar(y, grano(rnd), peso * (0.5 + rnd() * 0.5), i0);
+  }
+  return y;
+}
+// Una nota de un timbre: la usan motivo, moneda y quien necesite afinación.
+function nota(f, timbre, largo, rnd) {
+  const n = muestras(largo);
+  if (timbre === 'madera') {      // marimba: barra con parciales 1 : 3,93 : 9,2 y golpe de maza
+    const y = modal(n, [[f, 1, 0.45 * largo], [f * 3.93, 0.32, 0.1 * largo], [f * 9.2, 0.1, 0.035 * largo]], rnd);
+    return sumar(y, por(biquad(ruidoBlanco(n, rnd), 'bp', f * 2, 1.5), env(n, 0.0002, 0.004)), 0.3);
+  }
+  if (timbre === 'pulso') {       // consola de 8 bits, redondeada
+    return biquad(por(oscilador(n, () => f, 'cuadrada', 2.5), env(n, 0.002, 0.3 * largo)), 'lp', 5200, 0.7);
+  }
+  if (timbre === 'cuerda') {      // pulsada (Karplus-Strong)
+    const p = Math.max(2, Math.round(SR / f)), buf = ruidoBlanco(p, rnd), y = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const j = i % p, v = buf[j]; y[i] = v; buf[j] = 0.996 * 0.5 * (v + buf[(j + 1) % p]); }
+    return por(y, env(n, 0.001, largo * 0.6));
+  }
+  return MATERIALES.vidrio({ f, largo: largo / 1.2, brillo: 0.6 }, rnd);   // vidrio
+}
+// Patrón de tiempos: "X..xX..x" (X acento, x golpe, . silencio) a un bpm, con 4 golpes por pulso.
+export function patronATiempos(patron, bpm = 120, porPulso = 4) {
+  const paso = 60 / bpm / porPulso, out = [];
+  [...patron].forEach((c, i) => { if (c === 'X' || c === 'x') out.push({ t: i * paso, acento: c === 'X' }); });
+  return out;
+}
+
 // ---------------- materiales ----------------
 // Cada uno: (params, rnd) → Float32Array mono a 48 kHz, pico ~0.9. params.tono escala la afinación (1 = natural).
 export const MATERIALES = {
@@ -191,10 +254,150 @@ export const MATERIALES = {
     sumar(y, MATERIALES.vidrio({ f: f * int, largo: 0.7 }, rnd), 0.7, muestras(0.08 + rnd() * 0.02));
     return fundido(normalizar(y), 0.02);
   },
+  // ---------- fútbol y juego ----------
+  // Silbato de árbitro (con bolita): tono agudo con trino rápido y aire. patron: corto | largo | doble | final.
+  silbato(p, rnd) {
+    const PATRONES = { corto: [[0, 0.22]], largo: [[0, 0.9]], doble: [[0, 0.16], [0.24, 0.5]], final: [[0, 0.45], [0.6, 0.45], [1.2, 1.1]] };
+    const toques = PATRONES[p.patron] || (p.largo ? [[0, p.largo]] : PATRONES.corto);
+    const fin = toques.reduce((m, [a, d]) => Math.max(m, a + d), 0), y = new Float32Array(muestras(fin + 0.1));
+    const f0 = 2950 * (p.tono || 1) * varia(rnd, 0.02), trino = 44 * varia(rnd, 0.12);
+    for (const [desde, d] of toques) {
+      const n = muestras(d);
+      const fm = (t) => f0 * (1 + 0.03 * Math.sin(2 * Math.PI * trino * t)) * (1 + 0.015 * Math.min(1, t / 0.05));
+      const tono = oscilador(n, fm);
+      const arm = oscilador(n, (t) => 2 * fm(t));
+      const am = new Float32Array(n); for (let i = 0; i < n; i++) am[i] = 0.72 + 0.28 * Math.sin((2 * Math.PI * trino * i) / SR + 1);
+      const aire = biquad(ruidoBlanco(n, rnd), 'bp', f0, 2.5);
+      const pit = sumar(sumar(por(tono, am), arm, 0.1), aire, 0.18);
+      sumar(y, por(pit, adsr(n, 0.012, 0.04, 0.85, 0.05)), 1, muestras(desde));
+    }
+    return fundido(normalizar(y));
+  },
+  // La pelota contra algo. golpe: pie (patada) | pique (contra el piso) | cabeza | palo (el poste que vibra).
+  pelota(p, rnd) {
+    const k = (p.tono || 1) * varia(rnd, 0.06), golpe = p.golpe || 'pie', n = muestras(golpe === 'palo' ? 1.4 : 0.35);
+    const cuero = (f, q, d) => por(biquad(ruidoBlanco(n, rnd), 'bp', f * k, q), env(n, 0.0003, d));
+    let y;
+    if (golpe === 'pique') y = sumar(modal(n, [[150 * k, 0.8, 0.045], [340 * k, 0.3, 0.02]], rnd), cuero(1500, 1.2, 0.008), 0.5);
+    else if (golpe === 'cabeza') y = sumar(modal(n, [[95 * k, 1, 0.06], [210 * k, 0.35, 0.03]], rnd), biquad(cuero(700, 0.8, 0.02), 'lp', 900), 0.6);
+    else {
+      y = sumar(saturar(modal(n, [[105 * k, 1, 0.07], [250 * k, 0.45, 0.03]], rnd), 1.4), cuero(1200, 1, 0.014), 0.8);
+      if (golpe === 'palo') sumar(y, modal(n, [[620 * k, 1, 0.9], [1585 * k, 0.6, 0.5], [2830 * k, 0.4, 0.3], [4210 * k, 0.22, 0.18]], rnd), 0.55);
+    }
+    return fundido(normalizar(y));
+  },
+  // La red del arco: un siseo que se abre y el tejido que tiembla un rato.
+  red(p, rnd) {
+    const d = p.largo || 0.8, n = muestras(d);
+    const siseo = por(biquad(ruidoRosa(n, rnd), 'bp', 2400, 0.8), env(n, 0.004, 0.12));
+    const tiembla = nube(n, 90, (r) => { const m = muestras(0.006); return por(biquad(ruidoBlanco(m, r), 'bp', 3000 + r() * 2500, 2), env(m, 0.0004, 0.002)); }, rnd, (u) => Math.exp(-u * 4));
+    const cuerpo = por(biquad(ruidoRosa(n, rnd), 'lp', 300, 0.7), env(n, 0.003, 0.08));
+    return fundido(normalizar(sumar(sumar(siseo, tiembla, 0.7), cuerpo, 0.4)), 0.03);
+  },
+  // Bombo de hinchada: parche grave con caída de tono y el chasquido de la maza. apagado: true lo acorta.
+  bombo(p, rnd) {
+    const k = (p.tono || 1) * varia(rnd, 0.03), cola = p.apagado ? 0.12 : 0.38, n = muestras(cola * 2.2);
+    const parche = saturar(por(oscilador(n, (t) => 52 * k + 38 * k * Math.exp(-t / 0.04)), env(n, 0.001, cola)), 1.6);
+    const maza = por(biquad(ruidoRosa(n, rnd), 'lp', 900, 0.8), env(n, 0.0005, 0.018));
+    const casco = modal(n, [[180 * k, 0.25, 0.05], [410 * k, 0.12, 0.03]], rnd);
+    return fundido(normalizar(sumar(sumar(parche, maza, 0.5), casco, 1)));
+  },
+  // Caja (redoblante): un golpe con bordona. Para patrones, usá "ritmo" en el evento.
+  caja(p, rnd) {
+    const k = (p.tono || 1) * varia(rnd, 0.05), n = muestras(0.3);
+    const parche = modal(n, [[190 * k, 0.8, 0.05], [330 * k, 0.45, 0.03]], rnd);
+    const bordona = por(biquad(ruidoBlanco(n, rnd), 'hp', 1800, 0.7), env(n, 0.0005, 0.09 * (p.largo || 1)));
+    return fundido(normalizar(sumar(parche, bordona, 1.1 * (p.brillo ?? 1))));
+  },
+  // Redoble que crece y se acelera hasta un remate: el clásico "y el ganador es…". remate: false lo deja abierto.
+  redoble(p, rnd) {
+    const d = p.largo || 1.4, y = new Float32Array(muestras(d + 0.4));
+    let t = 0;
+    while (t < d) {
+      const u = t / d;
+      sumar(y, MATERIALES.caja({ tono: p.tono, largo: 0.5 }, rnd), (0.15 + 0.85 * u ** 1.6) * varia(rnd, 0.15), muestras(t));
+      t += 1 / (13 + 11 * u) * varia(rnd, 0.08);
+    }
+    if (p.remate !== false) {
+      sumar(y, MATERIALES.caja({ tono: p.tono, largo: 1.3, brillo: 1.2 }, rnd), 1.5, muestras(d));
+      sumar(y, MATERIALES.bombo({ tono: p.tono, apagado: true }, rnd), 1.2, muestras(d));
+    }
+    return fundido(normalizar(y), 0.02);
+  },
+  // Hinchada: una multitud hecha de voces con formantes. animo: murmullo | aliento | ovacion | gol | uh.
+  hinchada(p, rnd) {
+    const animo = p.animo || 'murmullo';
+    const LARGO = { murmullo: 3, aliento: 4, ovacion: 3, gol: 4.5, uh: 1.8 };
+    const d = p.largo || LARGO[animo] || 3, n = muestras(d), k = p.tono || 1;
+    const vocal = { murmullo: 'e', aliento: 'o', ovacion: 'a', gol: 'o', uh: 'u' }[animo] || 'a';
+    // Forma de la intensidad en el tiempo (u de 0 a 1).
+    const pulso = (u) => 0.65 + 0.35 * Math.max(0, Math.sin(2 * Math.PI * u * d * ((p.bpm || 132) / 60))) ** 2;
+    const forma = {
+      murmullo: (u) => Math.min(1, u / 0.12, (1 - u) / 0.15) * 0.55,
+      aliento: (u) => Math.min(1, u / 0.1, (1 - u) / 0.15) * pulso(u),
+      ovacion: (u) => (u < 0.18 ? (u / 0.18) ** 1.5 : Math.exp(-(u - 0.18) * 2.2)),
+      gol: (u) => (u < 0.06 ? (u / 0.06) ** 2 : u < 0.45 ? 1 : Math.exp(-(u - 0.45) * 4)),
+      uh: (u) => (u < 0.15 ? u / 0.15 : Math.exp(-(u - 0.15) * 3)),
+    }[animo] || ((u) => 1);
+    // Rumor de fondo: ruido rosa por formantes.
+    const rumor = formantes(ruidoRosa(n, rnd), vocal);
+    // Voces sueltas: granos afinados de 0,3 a 1,2 s, más agudos cuando la cosa explota.
+    const agudo = animo === 'gol' || animo === 'ovacion' ? 1.5 : 1;
+    const voces = nube(n, animo === 'murmullo' ? 28 : 60, (r) => {
+      const dv = 0.3 + r() * 0.9, m = muestras(dv), f = (130 + r() * 180) * agudo * k, cae = animo === 'uh' ? 0.75 : 1;
+      const v = oscilador(m, (t) => f * (1 + 0.02 * Math.sin(2 * Math.PI * 5.5 * t)) * (1 - (1 - cae) * (t / dv)), 'sierra');
+      return por(formantes(v, vocal, [1, 0.5, 0.15]), adsr(m, 0.05, 0.1, 0.8, 0.2));
+    }, rnd, forma);
+    const y = sumar(rumor, voces, 0.35);
+    for (let i = 0; i < n; i++) y[i] *= forma(i / n);
+    return fundido(normalizar(biquad(biquad(y, 'hp', 120), 'lp', animo === 'murmullo' ? 3500 : 6500)), 0.05);
+  },
+  // Aplauso: palmas sueltas o una tribuna. densidad = palmas por segundo (6 pocos, 40 muchos).
+  aplauso(p, rnd) {
+    const d = p.largo || 2, n = muestras(d), dens = p.densidad || 40;
+    const palma = (r) => { const m = muestras(0.03); return por(biquad(ruidoBlanco(m, r), 'bp', 900 + r() * 1800, 1.3), env(m, 0.0004, 0.006 + r() * 0.006)); };
+    const forma = (u) => Math.min(1, u / 0.12) * (u > 0.6 ? Math.max(0, 1 - (u - 0.6) / 0.4) : 1);
+    return fundido(normalizar(nube(n, dens, palma, rnd, forma)), 0.05);
+  },
+  // Moneda o ficha que se cobra: dos notas que suben (una cuarta). timbre: pulso | vidrio | madera.
+  moneda(p, rnd) {
+    const f = (p.f || 988) * (p.tono || 1), y = new Float32Array(muestras(0.6)), timbre = p.timbre || 'pulso';
+    sumar(y, nota(f, timbre, 0.09, rnd), 0.7);
+    sumar(y, nota(f * (p.intervalo || 4 / 3), timbre, 0.45, rnd), 0.9, muestras(0.07));
+    return fundido(normalizar(y), 0.02);
+  },
+  // Salto de dibujito: un tono que barre (sube por defecto; con desde > hasta, cae). Para personajes que saltan.
+  salto(p, rnd) {
+    const d = p.largo || 0.18, n = muestras(d + 0.05), f0 = (p.desde || 280) * (p.tono || 1) * varia(rnd, 0.05), f1 = (p.hasta || 820) * (p.tono || 1);
+    const y = oscilador(n, (t) => (f0 * (f1 / f0) ** Math.min(1, t / d)) * (1 + 0.01 * Math.sin(2 * Math.PI * 18 * t)));
+    return fundido(normalizar(biquad(por(y, env(n, 0.004, d * 0.7)), 'lp', 4000)), 0.01);
+  },
+  // Motivo: una frase corta de notas, la base de una firma sonora. notas en semitonos sobre f; paso en s.
+  // timbre: vidrio | madera | pulso | cuerda. acorde: true las toca juntas.
+  motivo(p, rnd) {
+    const f = (p.f || 523.25) * (p.tono || 1), notas = p.notas || [0, 4, 7, 12], paso = p.acorde ? 0 : (p.paso || 0.11);
+    const largo = p.largo || 0.6, timbre = p.timbre || 'madera';
+    const y = new Float32Array(muestras(paso * notas.length + largo + 0.2));
+    notas.forEach((st, i) => sumar(y, nota(f * 2 ** (st / 12), timbre, i === notas.length - 1 ? largo * 1.6 : largo, rnd), 1 - i * 0.05, muestras(i * paso)));
+    return fundido(normalizar(y), 0.03);
+  },
+};
+
+// Variantes que la paleta toca una por una, para escuchar qué abarca cada material.
+export const VARIANTES = {
+  silbato: [{ patron: 'corto' }, { patron: 'doble' }, { patron: 'final' }],
+  pelota: [{ golpe: 'pie' }, { golpe: 'pique' }, { golpe: 'cabeza' }, { golpe: 'palo' }],
+  bombo: [{}, { apagado: true }],
+  hinchada: [{ animo: 'murmullo' }, { animo: 'aliento' }, { animo: 'ovacion' }, { animo: 'gol' }, { animo: 'uh' }],
+  aplauso: [{ densidad: 6 }, { densidad: 40 }],
+  moneda: [{ timbre: 'pulso' }, { timbre: 'madera' }],
+  salto: [{}, { desde: 700, hasta: 220 }],
+  motivo: [{ timbre: 'madera' }, { timbre: 'vidrio' }, { timbre: 'pulso' }, { timbre: 'cuerda' }],
 };
 
 // Envío a la sala por material: lo cercano y seco (clics, teclas) casi nada; lo que viaja o brilla, más.
-export const SALA_POR_DEFECTO = { golpe: 0.22, aterrizaje: 0.18, clic: 0.1, tecla: 0.08, vidrio: 0.4, pop: 0.2, aire: 0.45, papel: 0.15, subida: 0.35, brillo: 0.5, aviso: 0.38 };
+export const SALA_POR_DEFECTO = { golpe: 0.22, aterrizaje: 0.18, clic: 0.1, tecla: 0.08, vidrio: 0.4, pop: 0.2, aire: 0.45, papel: 0.15, subida: 0.35, brillo: 0.5, aviso: 0.38,
+  silbato: 0.45, pelota: 0.2, red: 0.25, bombo: 0.3, caja: 0.25, redoble: 0.3, hinchada: 0.6, aplauso: 0.5, moneda: 0.3, salto: 0.15, motivo: 0.45 };
 
 // ---------------- sala: respuesta al impulso estéreo y convolución ----------------
 export function respuestaSala({ t60 = 1.1, predelay = 0.012, oscuridad = 0.6 } = {}, semilla = 7) {

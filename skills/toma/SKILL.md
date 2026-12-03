@@ -102,11 +102,20 @@ Después de `check`, mirá la hoja de contacto con tus propios ojos (leé la ima
 Toda pieza lleva sonido. Declará en la composición los momentos que suenan: `window.__toma.eventos = [{ t, efecto, pan, ... }]`, con un evento por cada impacto, contacto o movimiento que el ojo sigue, no por cada cosa que se mueve. El `pan` sigue la posición en pantalla.
 
 Cada efecto sale de dos fuentes posibles:
-- **Síntesis** (por defecto): `golpe`, `aterrizaje`, `clic`, `tecla`, `vidrio`, `pop`, `aire`, `papel`, `subida`, `brillo`, `aviso`. Son materiales con capas (transitorio, cuerpo, cola) que varían en cada aparición, así que no hay dos iguales.
+- **Síntesis** (por defecto). Son materiales con capas (transitorio, cuerpo, cola) que varían en cada aparición, así que no hay dos iguales:
+  - Interfaz y objetos: `golpe`, `aterrizaje`, `clic`, `tecla`, `vidrio`, `pop`, `aire`, `papel`, `subida`, `brillo`, `aviso`.
+  - Cancha y tribuna: `silbato` (`patron`: corto, doble, final), `pelota` (`golpe`: pie, pique, cabeza, palo), `red`, `bombo`, `caja`, `redoble` (crece hasta un remate), `hinchada` (`animo`: murmullo, aliento, ovacion, gol, uh) y `aplauso` (`densidad`).
+  - Juego y marca: `moneda` (cobrar algo), `salto` (personaje que salta o cae) y `motivo` (una frase de notas con `timbre` madera, vidrio, pulso o cuerda: la base de una firma sonora).
 - **Grabaciones**: `"archivos": [...]` en `sonido.json`, con 2–3 tomas que rotan solas. Si hay buenas grabaciones, suenan más reales que la síntesis.
 
+Tres herramientas para no repetir trabajo entre piezas:
+- **Efectos con nombre propio.** En `sonido.json`, `"firma": { "sintesis": "motivo", "params": { "notas": [0, 7, 12], "timbre": "madera" } }` define un efecto nuevo a partir de un material.
+- **Paleta compartida.** `"base": "../../sonido.base.json"` hereda efectos y ajustes de otro archivo: una marca con varias piezas suena siempre igual.
+- **Ritmo.** Cualquier evento se repite con `"ritmo": [0, 0.25, 0.5]` (segundos) o `"ritmo": { "patron": "X..xX..x", "bpm": 120 }` (X acento, x golpe débil, . silencio). Cada golpe es una toma distinta y el patrón cuenta como un solo evento en la densidad.
+
 ```bash
-toma sonido --paleta      # escuchá los materiales: .toma/paleta.wav (+ espectrograma)
+toma sonido --paleta      # escuchá los materiales y sus variantes: .toma/paleta.wav (+ espectrograma)
+toma sonido --paleta --solo hinchada,silbato
 toma sonido               # → render/mezcla.wav
 toma sonido --espectro    # además, .toma/mezcla.png para mirar la mezcla
 ```
@@ -121,7 +130,7 @@ Todo pasa por el mismo bus, en todas las piezas:
 
 El reporte marca densidad excesiva (más de 4 efectos por segundo), efectos iguales pegados entre sí y grabaciones únicas repetidas.
 
-Ajustá con `db`, `intensidad` (0–1), `largo`, `tono`, `f` (afinación del vidrio, el brillo y el aviso), `pan_a` (barrido de paneo) y `sala`. Los parámetros están en [references/contrato.md](references/contrato.md).
+Ajustá con `db`, `intensidad` (0–1), `pan_a` (barrido de paneo) y `sala`. Todo lo demás que lleve el evento (`largo`, `tono`, `f`, `animo`, `golpe`, `notas`…) llega al material como parámetro. Los parámetros de cada material están en [references/contrato.md](references/contrato.md).
 
 ### 8 · Render
 

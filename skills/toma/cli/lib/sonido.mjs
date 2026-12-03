@@ -6,10 +6,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { leerProyecto, requerirDelProyecto, escribirJSON, leerJSON, args, fallar, imprimirReporte } from './util.mjs';
 import { abrir, cerrar } from './navegador.mjs';
-import { SR, MATERIALES, SALA_POR_DEFECTO, azar, semillaDe, respuestaSala, convolver, escribirWav } from './sintesis.mjs';
+import { SR, MATERIALES, VARIANTES, SALA_POR_DEFECTO, azar, semillaDe, respuestaSala, convolver, escribirWav, patronATiempos } from './sintesis.mjs';
 
 export const SONIDO_EJEMPLO = {
-  _ayuda: 'Cada efecto se sintetiza ("sintesis": material) o sale de grabaciones ("archivos": [...], rotan solas). Eventos: { t | beat + mas, efecto, db, pan, pan_a, intensidad, largo, tono, sala }. La comp también puede exponer window.__toma.eventos.',
+  _ayuda: 'Cada efecto se sintetiza ("sintesis": material, "params": {...}) o sale de grabaciones ("archivos": [...], rotan solas). "base": "ruta/a/otro-sonido.json" hereda efectos y ajustes de una paleta compartida. Eventos: { t | beat + mas, efecto, db, pan, pan_a, intensidad, sala, ritmo, acentos, ...parámetros del material }. ritmo: [0, 0.25, ...] (s) o { patron: "X..xX..x", bpm: 120, por_pulso: 4 }. La comp también puede exponer window.__toma.eventos.',
   musica: null,
   efectos: {
     golpe: { sintesis: 'golpe', db: -4 },
@@ -23,6 +23,17 @@ export const SONIDO_EJEMPLO = {
     subida: { sintesis: 'subida', db: -10 },
     brillo: { sintesis: 'brillo', db: -16 },
     aviso: { sintesis: 'aviso', db: -14 },
+    silbato: { sintesis: 'silbato', db: -14 },
+    pelota: { sintesis: 'pelota', db: -8 },
+    red: { sintesis: 'red', db: -14 },
+    bombo: { sintesis: 'bombo', db: -8 },
+    caja: { sintesis: 'caja', db: -12 },
+    redoble: { sintesis: 'redoble', db: -12 },
+    hinchada: { sintesis: 'hinchada', db: -14 },
+    aplauso: { sintesis: 'aplauso', db: -16 },
+    moneda: { sintesis: 'moneda', db: -14 },
+    salto: { sintesis: 'salto', db: -16 },
+    motivo: { sintesis: 'motivo', db: -12 },
   },
   eventos: [],
   eventos_de_la_comp: true,
@@ -56,6 +67,9 @@ function decodificarEstereo(ffmpeg, ruta) {
   return [L, R];
 }
 
+// Claves de un evento que son de la mezcla y no parámetros del material.
+const RESERVADAS = new Set(['t', 'beat', 'mas', 'efecto', 'tipo', 'db', 'pan', 'pan_a', 'intensidad', 'sala', 'ritmo', 'acentos', 'imagen', 'def', 'indice', 'deRitmo']);
+
 const paneo = (p) => { const a = ((Math.max(-1, Math.min(1, p)) + 1) * Math.PI) / 4; return [Math.cos(a) * Math.SQRT2, Math.sin(a) * Math.SQRT2]; };
 
 // Resuelve los eventos a tiempos y definiciones.
@@ -73,8 +87,17 @@ function resolver(S, cfg, eventos, avisos) {
     const ef = S.efectos[nombre];
     if (!ef) { avisos.push(`efecto "${nombre}" no está definido en sonido.json`); continue; }
     if (typeof t !== 'number' || t < 0 || t >= cfg.duracion) { avisos.push(`evento "${nombre}" en t=${t} queda fuera de la pieza`); continue; }
-    const i = (usos[nombre] = (usos[nombre] ?? -1) + 1);
-    out.push({ ...e, t: t + desfase, imagen: t, efecto: nombre, def: ef, indice: i });
+    // ritmo: el mismo efecto repetido en un patrón; cada golpe es una toma distinta.
+    const golpes = !e.ritmo ? [{ t: 0, db: 0 }]
+      : Array.isArray(e.ritmo) ? e.ritmo.map((dt, k) => ({ t: dt, db: e.acentos ? e.acentos[k % e.acentos.length] : 0 }))
+      : patronATiempos(e.ritmo.patron || 'x', e.ritmo.bpm || 120, e.ritmo.por_pulso || 4).map((g) => ({ t: g.t, db: g.acento ? 0 : (e.ritmo.debil_db ?? -6) }));
+    golpes.forEach((g, k) => {
+      const tg = t + g.t;
+      if (tg >= cfg.duracion) return;
+      const i = (usos[nombre] = (usos[nombre] ?? -1) + 1);
+      const { ritmo, acentos, ...resto } = e;
+      out.push({ ...resto, t: tg + desfase, imagen: tg, efecto: nombre, def: ef, indice: i, db: (e.db || 0) + g.db, deRitmo: k > 0 });
+    });
   }
   return out.sort((a, b) => a.t - b.t);
 }
@@ -100,8 +123,9 @@ function armarStems(ffmpeg, raiz, S, eventos, dur, avisos) {
       const nombreMat = ef.sintesis || e.efecto;
       const material = MATERIALES[nombreMat];
       if (!material) { avisos.push(`material de síntesis desconocido: ${nombreMat}`); continue; }
+      // Todo lo que el evento trae y no es de la mezcla llega al material como parámetro (animo, golpe, notas…).
       const params = { ...(ef.params || {}) };
-      for (const k of ['largo', 'tono', 'f', 'desde', 'hasta', 'forma', 'doble', 'intervalo']) if (e[k] !== undefined) params[k] = e[k];
+      for (const [k, v] of Object.entries(e)) if (!RESERVADAS.has(k) && v !== undefined) params[k] = v;
       if (e.intensidad !== undefined) params.brillo = 0.5 + 0.5 * e.intensidad;   // más fuerte también es más brillante
       L = R = material(params, azar(semillaDe(e.efecto, e.indice, e.imagen.toFixed(3))));
       fuente = `síntesis:${nombreMat}`;
@@ -117,7 +141,7 @@ function armarStems(ffmpeg, raiz, S, eventos, dur, avisos) {
       seco[0][i0 + i] += l; seco[1][i0 + i] += r;
       envio[0][i0 + i] += l * sala; envio[1][i0 + i] += r * sala;
     }
-    detalle.push({ imagen: e.imagen, t: e.t, efecto: e.efecto, fuente, db: +db.toFixed(1), pan: p0 === p1 ? p0 : `${p0}→${p1}`, sala });
+    detalle.push({ imagen: e.imagen, t: e.t, efecto: e.efecto, fuente, db: +db.toFixed(1), pan: p0 === p1 ? p0 : `${p0}→${p1}`, sala, deRitmo: !!e.deRitmo });
   }
   const [irL, irR] = respuestaSala(S.sala || {});
   return { seco, sala: [convolver(envio[0], irL), convolver(envio[1], irR)], detalle };
@@ -175,7 +199,7 @@ function espectrograma(ffmpeg, wav, png) {
 }
 
 export async function comando(argv) {
-  const a = args(argv, { salida: 'val', 'sin-comp': 'bool', paleta: 'bool', espectro: 'bool' });
+  const a = args(argv, { salida: 'val', 'sin-comp': 'bool', paleta: 'bool', espectro: 'bool', solo: 'val' });
   const { raiz, cfg } = leerProyecto();
   const ffmpeg = requerirDelProyecto(raiz, 'ffmpeg-static');
   const tmpDir = path.join(raiz, '.toma');
@@ -183,15 +207,33 @@ export async function comando(argv) {
   const rutaCfg = path.join(raiz, 'sonido.json');
   if (!fs.existsSync(rutaCfg)) escribirJSON(rutaCfg, SONIDO_EJEMPLO);
   const propio = leerJSON(rutaCfg);
-  const S = { ...SONIDO_EJEMPLO, ...propio, efectos: { ...SONIDO_EJEMPLO.efectos, ...(propio.efectos || {}) } };
+  // "base": una paleta compartida (por ejemplo, la de la marca) de la que el proyecto hereda efectos y ajustes.
+  let base = {};
+  if (propio.base) {
+    const rutaBase = path.resolve(raiz, propio.base);
+    if (!fs.existsSync(rutaBase)) fallar(`no existe la paleta base ${propio.base}`);
+    base = leerJSON(rutaBase);
+    // Las grabaciones de la base se resuelven desde su carpeta, no desde el proyecto.
+    for (const ef of Object.values(base.efectos || {})) if (ef.archivos) ef.archivos = ef.archivos.map((a) => path.resolve(path.dirname(rutaBase), a));
+    delete base.eventos;
+  }
+  const S = { ...SONIDO_EJEMPLO, ...base, ...propio, efectos: { ...SONIDO_EJEMPLO.efectos, ...(base.efectos || {}), ...(propio.efectos || {}) } };
   const avisos = [];
 
   // --paleta: cada material tres veces por el mismo bus, para escucharlos y mirar su espectro.
   if (a.paleta) {
-    const nombres = Object.keys(MATERIALES), eventos = [];
+    // Con --solo silbato,hinchada se escucha una parte; los materiales con variantes las tocan todas.
+    const solo = a.solo ? String(a.solo).split(',') : null;
+    const nombres = Object.keys(MATERIALES).filter((nm) => !solo || solo.includes(nm)), eventos = [], orden = [];
     let t = 0.3;
     for (const nm of nombres) {
-      for (let k = 0; k < 3; k++) { eventos.push({ t, efecto: nm, pan: (k - 1) * 0.4 }); t += nm === 'aire' || nm === 'subida' ? 1.8 : 0.7; }
+      const variantes = VARIANTES[nm] || [{}, {}, {}];
+      variantes.forEach((v, k) => {
+        const largo = MATERIALES[nm](v, azar(1)).length / SR;
+        eventos.push({ t, efecto: nm, pan: variantes.length === 3 ? (k - 1) * 0.4 : 0, ...v });
+        orden.push(`${nm}${Object.keys(v).length ? ` ${JSON.stringify(v)}` : ''}`);
+        t += Math.max(0.7, largo + 0.25);
+      });
       t += 0.5;
     }
     const Sp = { ...S, efectos: Object.fromEntries(nombres.map((nm) => [nm, { sintesis: nm, db: -6 }])), musica: null, desfase_frames: 0 };
@@ -203,7 +245,7 @@ export async function comando(argv) {
     const salida = path.join(tmpDir, 'paleta.wav');
     const m = bus(ffmpeg, Sp, { secoWav, salaWav, musica: null, raiz, dur, salida, tmpDir });
     espectrograma(ffmpeg, salida, path.join(tmpDir, 'paleta.png'));
-    console.log(`Paleta (${nombres.join(', ')}; 3 variaciones cada uno, en ese orden) → ${salida}`);
+    console.log(`Paleta, en este orden:\n  ${orden.join('\n  ')}\n→ ${salida}`);
     console.log(`Espectrograma → ${path.join(tmpDir, 'paleta.png')}\n${m.lufs} LUFS, pico ${m.true_peak} dBFS`);
     return 0;
   }
@@ -238,11 +280,11 @@ export async function comando(argv) {
   escribirJSON(path.join(tmpDir, 'sonido.json'), { eventos: detalle, medicion: m, avisos });
 
   // Densidad: muchos eventos por segundo es una tragamonedas, no una mezcla.
-  const porSeg = detalle.length / cfg.duracion;
+  const porSeg = detalle.filter((e) => !e.deRitmo).length / cfg.duracion;   // un patrón cuenta como un evento
   const pegados = [];
   for (let i = 1; i < detalle.length; i++) {
     const a0 = detalle[i - 1], a1 = detalle[i];
-    if (a0.efecto === a1.efecto && a1.imagen - a0.imagen < 0.12 && a0.efecto !== 'tecla') pegados.push(`${a1.efecto} en ${a0.imagen.toFixed(2)} y ${a1.imagen.toFixed(2)} s`);
+    if (a0.efecto === a1.efecto && a1.imagen - a0.imagen < 0.12 && a0.efecto !== 'tecla' && !a1.deRitmo) pegados.push(`${a1.efecto} en ${a0.imagen.toFixed(2)} y ${a1.imagen.toFixed(2)} s`);
   }
 
   console.log('Eventos (imagen → pico de sonido):');
