@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { leerProyecto, requerirDelProyecto, escribirJSON, args, imprimirReporte, SKILL_DIR, contraste } from './util.mjs';
+import { leerProyecto, requerirDelProyecto, escribirJSON, args, imprimirReporte, SKILL_DIR, contraste, skillHermana } from './util.mjs';
 import { abrir, cerrar } from './navegador.mjs';
 import { catalogo } from './look.mjs';
 import { medir } from './sonido.mjs';
@@ -109,7 +109,7 @@ function chequeosEstaticos(raiz, cfg) {
 
 // ---------------- anti-slop-motion (si está instalada) ----------------
 function chequeoAntiSlop(raiz) {
-  const auditor = path.join(SKILL_DIR, '..', 'anti-slop-motion', 'scripts', 'audit_motion.py');
+  const auditor = skillHermana('anti-slop-motion', 'scripts', 'audit_motion.py');
   if (!fs.existsSync(auditor)) return [{ titulo: 'Auditor anti-slop-motion', estado: 'info', valor: 'no instalado' }];
   const r = spawnSync('python3', [auditor, 'scan', raiz, '--json'], { encoding: 'utf8' });
   if (r.status !== 0 && !r.stdout) return [{ titulo: 'Auditor anti-slop-motion', estado: 'info', valor: 'no se pudo correr', detalle: (r.stderr || '').slice(0, 120) }];
@@ -123,7 +123,7 @@ function chequeoAntiSlop(raiz) {
 // ---------------- principios-animacion (si está instalada) ----------------
 // Mide los 12 principios cuadro a cuadro sobre lo mismo que se renderiza (window.__toma.seek).
 function chequeoPrincipios(raiz, cfg) {
-  const medidor = path.join(SKILL_DIR, '..', 'principios-animacion', 'scripts', 'principios.mjs');
+  const medidor = skillHermana('principios-animacion', 'scripts', 'principios.mjs');
   if (!fs.existsSync(medidor)) return [{ titulo: 'Principios de animación', estado: 'info', valor: 'skill principios-animacion no instalada' }];
   const fps = Math.min(30, cfg.fps);
   const r = spawnSync(process.execPath, [medidor, 'medir', raiz, '--json', '--registro', 'motion', '--fps', String(fps)],

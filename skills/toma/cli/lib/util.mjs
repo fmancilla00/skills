@@ -7,6 +7,21 @@ import { fileURLToPath } from 'node:url';
 export const CLI_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const SKILL_DIR = path.dirname(CLI_DIR);
 export const KIT_DIR = path.join(SKILL_DIR, 'kit');
+
+// Otra skill instalada junto a toma (principios-animacion, anti-slop-motion). skills.sh puede instalar toma
+// como enlace a .agents/skills/, así que la hermana no siempre está en SKILL_DIR/..: se busca también en las
+// carpetas de skills del proyecto (subiendo desde donde se corre) y en las del usuario.
+export function skillHermana(nombre, ...resto) {
+  const candidatas = [path.join(SKILL_DIR, '..', nombre)];
+  for (let d = process.cwd(); ; d = path.dirname(d)) {
+    candidatas.push(path.join(d, '.claude', 'skills', nombre), path.join(d, '.agents', 'skills', nombre));
+    if (path.dirname(d) === d) break;
+  }
+  const casa = process.env.HOME || process.env.USERPROFILE;
+  if (casa) candidatas.push(path.join(casa, '.claude', 'skills', nombre), path.join(casa, '.agents', 'skills', nombre));
+  const hallada = candidatas.map((c) => path.join(c, ...resto)).find((c) => fs.existsSync(c));
+  return hallada || path.join(candidatas[0], ...resto);
+}
 export const TOMA_MJS = path.join(CLI_DIR, 'toma.mjs');
 
 export const FORMATOS = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080], '4:5': [1080, 1350] };

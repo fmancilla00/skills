@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { KIT_DIR, SKILL_DIR, TOMA_MJS, FORMATOS, escribirJSON, escribirConfigJs, args, fallar } from './util.mjs';
+import { KIT_DIR, SKILL_DIR, TOMA_MJS, FORMATOS, escribirJSON, escribirConfigJs, args, fallar, skillHermana } from './util.mjs';
 import { catalogo, sortear, aplicar } from './look.mjs';
 import { SONIDO_EJEMPLO } from './sonido.mjs';
 
@@ -40,7 +40,7 @@ export async function comando(argv) {
   escribirConfigJs(raiz, cfg);
   for (const f of ['comp.html', 'motion.js']) fs.copyFileSync(path.join(KIT_DIR, f), path.join(raiz, f));
   // Si está la skill principios-animacion, sus principios como funciones de t (window.V) vienen incluidos.
-  const vida = path.join(SKILL_DIR, '..', 'principios-animacion', 'kit', 'vida.js');
+  const vida = skillHermana('principios-animacion', 'kit', 'vida.js');
   if (fs.existsSync(vida)) {
     fs.copyFileSync(vida, path.join(raiz, 'vida.js'));
     const comp = path.join(raiz, 'comp.html');

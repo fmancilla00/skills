@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { leerProyecto, escribirJSON, escribirConfigJs, args, fallar, SKILL_DIR, imprimirReporte, requerirDelProyecto } from './util.mjs';
+import { leerProyecto, escribirJSON, escribirConfigJs, args, fallar, SKILL_DIR, imprimirReporte, requerirDelProyecto, skillHermana } from './util.mjs';
 import { servir, abrir, cerrar } from './navegador.mjs';
 
 // ---------------- doctor ----------------
@@ -41,7 +41,7 @@ export async function doctor() {
   }
 
   const py = spawnSync('python3', ['--version']);
-  const auditor = path.join(SKILL_DIR, '..', 'anti-slop-motion', 'scripts', 'audit_motion.py');
+  const auditor = skillHermana('anti-slop-motion', 'scripts', 'audit_motion.py');
   if (py.status === 0 && fs.existsSync(auditor)) ok('Auditor anti-slop-motion', 'disponible', 'toma check lo usa');
   else mal('Auditor anti-slop-motion', 'no disponible', 'opcional: instalá la skill anti-slop-motion y python3', 'info');
 
