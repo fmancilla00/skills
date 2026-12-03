@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>vivo</title>
+<style>
+  body { margin: 0; width: 1920px; height: 1080px; background: #f4f1ea; overflow: hidden; }
+  .o { position: absolute; left: 0; top: 0; will-change: transform; }
+  #pelota { width: 120px; height: 120px; border-radius: 50%; background: #d7261e; }
+  #sombra { width: 120px; height: 24px; border-radius: 50%; background: #0002; }
+  #tarjeta { width: 520px; height: 300px; border-radius: 20px; background: #fff; box-shadow: 0 10px 40px #0001; }
+  #etiqueta { width: 200px; height: 40px; border-radius: 20px; background: #1f5fbf; }
+</style></head>
+<body>
+  <div class="o" id="sombra" data-anim="sombra"></div>
+  <div class="o" id="pelota" data-anim="pelota"></div>
+  <div class="o" id="tarjeta" data-anim="tarjeta"></div>
+  <div class="o" id="etiqueta" data-anim="etiqueta"></div>
+<script src="vida.js"></script>
+<script>
+  // Pelota: se prepara (aplasta), salta en arco, aterriza aplastándose. La sombra la sigue con retraso.
+  // La tarjeta entra después, con pasada chica; la etiqueta llega encima, con overlap.
+  const piso = 760, x0 = 260, x1 = 1100;
+  const salto = V.arco([x0, piso], [x1, piso], 0.28);
+  const tSalto = 0.5, dSalto = V.duracion('buscar');
+  const tLlega = tSalto + dSalto;
+  const pos = (t) => salto(V.minJerk(V.progreso(t, tSalto, dSalto)));
+  const $ = (id) => document.getElementById(id);
+
+  function seek(t) {
+    // Preparación: aplasta antes de saltar (anticipación por forma, como Luxo Jr.).
+    const prep = V.progreso(t, tSalto - 0.25, 0.25);
+    let sx = 1 + 0.12 * Math.sin(Math.PI * prep), sy = 1 / sx;
+    const [px, py] = pos(t);
+    const enVuelo = t > tSalto && t < tLlega;
+    const estira = enVuelo ? V.estiramiento(V.vel(pos, t), { max: 0.12 }) : null;
+    if (t >= tLlega) { const a = V.aplastar(t, tLlega); sx = a.sx; sy = a.sy; }
+    V.aplicar($('pelota'), { x: px - 60, y: py - 120, sx, sy, estira, origen: '50% 100%' });
+    const [sxx] = V.seguir(pos, t, 0.06);
+    V.aplicar($('sombra'), { x: sxx - 60, y: piso - 12, s: 1 - 0.3 * Math.min(1, (piso - py) / 300) });
+
+    const tT = 1.9;
+    const ty = V.accion(t, tT, V.duracion('amable'), 1200, 420, { anticipa: 0, pasada: 0.06 });
+    V.aplicar($('tarjeta'), { x: 1180, y: ty, s: V.lerp(0.94, 1, V.desacelera(V.progreso(t, tT, 0.4))), o: V.progreso(t, tT, 0.15) });
+    const te = tT + 0.16;
+    const ey = V.accion(t, te, V.duracion('orden'), 1260, 380, { anticipa: 0 });
+    V.aplicar($('etiqueta'), { x: 1220 + 18 * V.secundaria(t, te + 0.42, { amplitud: 1 }), y: ey, o: V.progreso(t, te, 0.12) });
+  }
+  window.__duracion = 4;
+  window.__seek = seek;
+  seek(0);
+</script>
+</body></html>

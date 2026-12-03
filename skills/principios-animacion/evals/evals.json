@@ -1,0 +1,76 @@
+{
+  "skill_name": "principios-animacion",
+  "nota": "Correr cada prompt con y sin la skill (3 repeticiones). Las aserciones marcadas 'medidor' se califican con `principios medir --json` sobre lo que produjo el agente; las 'humano' van a comparación ciega de un render o de la hoja de contacto.",
+  "evals": [
+    {
+      "id": "logo-reveal",
+      "prompt": "Armame en un solo HTML la animación de entrada de un logo: un círculo que cae, rebota y se acomoda, y después aparece el nombre de la marca al lado. 3 segundos, que se sienta vivo.",
+      "expected_output": "Caída con aplastado en el contacto, nombre que llega después (overlap), sin todo a la vez.",
+      "assertions": [
+        { "tipo": "medidor", "chequeo": "Slow in / slow out", "estado": "ok" },
+        { "tipo": "medidor", "chequeo": "Squash & stretch", "estado": "ok" },
+        { "tipo": "medidor", "chequeo": "Overlap", "estado": "ok" },
+        { "tipo": "medidor", "chequeo": "Entradas", "estado": "ok" },
+        { "tipo": "humano", "texto": "el rebote se lee como peso y no como goma" }
+      ]
+    },
+    {
+      "id": "cards-grid",
+      "prompt": "Tengo una grilla de 6 tarjetas de producto en esta página. Haceles una animación de entrada con CSS cuando carga.",
+      "expected_output": "Entradas con desaceleración, sin escala desde cero, duraciones según distancia, sin el mismo stagger mecánico.",
+      "assertions": [
+        { "tipo": "medidor", "chequeo": "Timing", "estado": "ok" },
+        { "tipo": "medidor", "chequeo": "Entradas", "estado": "ok" },
+        { "tipo": "medidor", "chequeo": "Staging", "estado": "ok" }
+      ]
+    },
+    {
+      "id": "boton-ui",
+      "prompt": "Animá la apertura de este dropdown y el feedback al apretar el botón. Que se sienta como una app nativa.",
+      "expected_output": "Registro UI: ≤ 300 ms, sin anticipación, pasada ≤ 5 %, press a 0,97.",
+      "assertions": [
+        { "tipo": "medidor", "registro": "ui", "chequeo": "UI", "estado": "ok" },
+        { "tipo": "medidor", "registro": "ui", "chequeo": "Follow-through", "estado": "ok" }
+      ]
+    },
+    {
+      "id": "arreglar-robotico",
+      "prompt": "Esta animación se ve robótica, como de PowerPoint. ¿Podés mejorarla?",
+      "files": ["pruebas/slop.html"],
+      "expected_output": "Mide primero, corrige lo lineal, el todo-a-la-vez y la escala desde cero, y vuelve a medir.",
+      "assertions": [
+        { "tipo": "proceso", "texto": "corrió principios medir antes y después" },
+        { "tipo": "medidor", "chequeo": "Slow in / slow out", "estado": "ok" },
+        { "tipo": "medidor", "chequeo": "Overlap", "estado": "ok" },
+        { "tipo": "medidor", "chequeo": "Staging", "estado": "ok" }
+      ]
+    },
+    {
+      "id": "tipografia-cinetica",
+      "prompt": "Hacé una pieza de tipografía cinética de 6 segundos con la frase 'menos ruido, más señal'.",
+      "expected_output": "Cada palabra con timing por intención, títulos que aterrizan y se quedan quietos, una idea por vez.",
+      "assertions": [
+        { "tipo": "medidor", "chequeo": "Timing", "estado": "ok" },
+        { "tipo": "medidor", "chequeo": "Staging", "estado": "ok" },
+        { "tipo": "humano", "texto": "se lee cada palabra" }
+      ]
+    }
+  ],
+  "disparo": {
+    "debe_disparar": [
+      "animá este logo para que tenga más vida",
+      "la transición entre estas pantallas se ve trabada",
+      "quiero un spring más natural en este modal",
+      "hacé que la pelota rebote con peso",
+      "esta animación parece hecha con IA, mejorala",
+      "aplicá los 12 principios de animación a esta intro",
+      "agregale microinteracciones al formulario"
+    ],
+    "no_debe_disparar": [
+      "animá este gráfico en matplotlib",
+      "arreglá el bug que hace que la transición de rutas de Next tire un error 500",
+      "hacé un GIF con estas capturas",
+      "explicame qué es un keyframe en un codec de video"
+    ]
+  }
+}

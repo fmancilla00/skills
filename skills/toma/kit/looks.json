@@ -1,0 +1,62 @@
+{
+  "_nota": "Puntos de partida, no defaults. Ninguno usa Inter, Geist, Space Grotesk, Instrument Serif ni Poppins, ni fondo violeta o crema con grano. `toma look sortear` mezcla paletas y tipografías para no converger siempre al mismo.",
+  "looks": {
+    "pizarron": {
+      "clima": "pizarrón verde y tiza: didáctico, cálido, a mano alzada",
+      "colores": { "fondo": "#1f2b25", "superficie": "#283830", "tinta": "#eef1ea", "apoyo": "#a9b8ad", "linea": "#3c4f44", "acento": "#f2c14e" },
+      "display": { "familia": "Young Serif", "peso": 400 },
+      "texto": { "familia": "Hanken Grotesk", "peso": 500 },
+      "mono": { "familia": "JetBrains Mono", "peso": 500 }
+    },
+    "colectivo": {
+      "clima": "blanco duro, negro y un rojo de fileteado: cartel urbano, condensado, directo",
+      "colores": { "fondo": "#f6f6f4", "superficie": "#ffffff", "tinta": "#121212", "apoyo": "#6b6b66", "linea": "#dcdcd6", "acento": "#d7261e" },
+      "display": { "familia": "Big Shoulders Display", "peso": 800 },
+      "texto": { "familia": "Schibsted Grotesk", "peso": 500 },
+      "mono": { "familia": "IBM Plex Mono", "peso": 500 }
+    },
+    "subte": {
+      "clima": "amarillo de señalética, negro y un azul: cartelería, claridad, ritmo",
+      "colores": { "fondo": "#ffcd00", "superficie": "#ffe066", "tinta": "#111111", "apoyo": "#5a4a00", "linea": "#e6b800", "acento": "#0050a0" },
+      "display": { "familia": "Familjen Grotesk", "peso": 700 },
+      "texto": { "familia": "Familjen Grotesk", "peso": 500 },
+      "mono": { "familia": "Red Hat Mono", "peso": 500 }
+    },
+    "laboratorio": {
+      "clima": "gris frío de instrumento, tinta azul petróleo, un verde de medición",
+      "colores": { "fondo": "#e8edef", "superficie": "#f6f8f9", "tinta": "#0b1f2a", "apoyo": "#5b6b73", "linea": "#cfd8dc", "acento": "#00a37a" },
+      "display": { "familia": "IBM Plex Sans Condensed", "peso": 600 },
+      "texto": { "familia": "IBM Plex Sans", "peso": 400 },
+      "mono": { "familia": "IBM Plex Mono", "peso": 500 }
+    },
+    "diario": {
+      "clima": "página de diario: blanco, negro, serif con cuerpo y un rojo de titular",
+      "colores": { "fondo": "#ffffff", "superficie": "#f3f3f1", "tinta": "#1a1a1a", "apoyo": "#6e6e6e", "linea": "#e2e2e2", "acento": "#c8102e" },
+      "display": { "familia": "Newsreader", "peso": 600 },
+      "texto": { "familia": "Literata", "peso": 400 },
+      "mono": { "familia": "IBM Plex Mono", "peso": 400 }
+    },
+    "terminal": {
+      "clima": "negro de consola, verde pálido, un naranja de alerta: técnico sin neón",
+      "colores": { "fondo": "#0c0c0c", "superficie": "#161616", "tinta": "#d8f5dc", "apoyo": "#7f9a83", "linea": "#2a2a2a", "acento": "#ff6b35" },
+      "display": { "familia": "Martian Mono", "peso": 600 },
+      "texto": { "familia": "Martian Mono", "peso": 400 },
+      "mono": { "familia": "Martian Mono", "peso": 400 }
+    },
+    "cancha": {
+      "clima": "verde césped, blanco de cal y amarillo: deporte, energía, contraste alto",
+      "colores": { "fondo": "#1d5c3a", "superficie": "#246b45", "tinta": "#ffffff", "apoyo": "#b9dcc6", "linea": "#2f7a52", "acento": "#ffe14d" },
+      "display": { "familia": "Anybody", "peso": 800 },
+      "texto": { "familia": "Onest", "peso": 500 },
+      "mono": { "familia": "JetBrains Mono", "peso": 500 }
+    },
+    "naranja": {
+      "clima": "naranja pleno, tinta casi negra y blanco: póster, verano, una sola nota fuerte",
+      "colores": { "fondo": "#f2572b", "superficie": "#f46a43", "tinta": "#1b0f0a", "apoyo": "#5c2414", "linea": "#d9461d", "acento": "#ffffff" },
+      "display": { "familia": "Bricolage Grotesque", "peso": 700 },
+      "texto": { "familia": "Bricolage Grotesque", "peso": 500 },
+      "mono": { "familia": "JetBrains Mono", "peso": 500 }
+    }
+  },
+  "tipografias_por_defecto": ["Inter", "Geist", "Space Grotesk", "Instrument Serif", "Instrument Sans", "Poppins", "Roboto", "Montserrat"]
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>toma · composición</title>
+<!--
+  Contrato (lo lee `toma check`, `toma stills` y `toma render`):
+  · window.__toma = { duracion, seek(t), listo }   seek(t) deja la escena exactamente en t; nada depende del reloj.
+  · toma.config.js lo genera la CLI desde toma.json (tamaño, fps, duración, beats). No lo edites a mano.
+  · Marcá lo que importa medir:
+      data-track="nombre"   se sigue su caja en cada frame (continuidad entre beats, cuadro, quietud)
+      data-role="titulo"    tiene que aterrizar y quedarse quieto; no puede salir del cuadro mientras se ve
+      data-leer             texto que el público tiene que leer: se mide su tamaño mientras es visible
+  · Opcional: __toma.eventos = [{ t, efecto, pan }] para que `toma sonido` sincronice efectos a la imagen.
+  · Todo lo que tiene data-plantilla es ejemplo: reemplazalo por el concepto de esta pieza.
+    `toma check` falla mientras quede alguno.
+-->
+<link rel="stylesheet" href="look.css">
+<script src="toma.config.js"></script>
+<script src="motion.js"></script>
+<style>
+  html, body { margin: 0; background: var(--fondo); overflow: hidden; }
+  #escena { position: relative; overflow: hidden; background: var(--fondo); color: var(--tinta);
+            font-family: var(--texto); }
+  #mundo { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
+  .abs { position: absolute; will-change: transform, opacity; }
+
+  /* ---- ejemplo de plantilla: reemplazar ---- */
+  #titulo { left: 0; right: 0; top: 40%; text-align: center; font-family: var(--display); font-weight: var(--display-peso);
+            font-size: calc(var(--alto) * 0.085); letter-spacing: -0.02em; line-height: 1; }
+  #titulo .pal { display: inline-block; overflow: hidden; padding: 0 0.12em 0.08em; vertical-align: bottom; }
+  #titulo .pal > span { display: inline-block; }
+  #linea { left: 50%; top: 54%; height: 4px; width: 2px; background: var(--acento); transform-origin: 50% 50%; }
+  #tarjeta { left: 50%; top: 50%; width: 52%; padding: 4% 5%; box-sizing: border-box; background: var(--superficie);
+             border-top: 4px solid var(--acento); font-size: calc(var(--alto) * 0.04); line-height: 1.25; }
+</style>
+</head>
+<body>
+<div id="escena">
+  <div id="mundo">
+    <!-- data-plantilla: todo este bloque es ejemplo -->
+    <div id="titulo" class="abs" data-track="titulo" data-role="titulo" data-leer data-plantilla>
+      <span class="pal"><span>Tu</span></span><span class="pal"><span>idea</span></span><span class="pal"><span>acá</span></span>
+    </div>
+    <div id="linea" class="abs" data-track="linea" data-plantilla></div>
+    <div id="tarjeta" class="abs" data-track="tarjeta" data-leer data-plantilla>
+      La línea que subrayaba el título se abre y se vuelve esta tarjeta: el beat siguiente nace del anterior.
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const C = window.TOMA_CONFIG;
+  const [W, H] = [C.ancho, C.alto];
+  const escena = document.getElementById('escena');
+  escena.style.width = W + 'px';
+  escena.style.height = H + 'px';
+  document.documentElement.style.setProperty('--alto', H + 'px');
+  const beat = Object.fromEntries(C.beats.map((b) => [b.nombre, b.t]));
+
+  // ---- ejemplo de plantilla: reemplazar por los beats del concepto ----
+  const palabras = [...document.querySelectorAll('#titulo .pal > span')];
+  const titulo = document.getElementById('titulo');
+  const linea = document.getElementById('linea');
+  const tarjeta = document.getElementById('tarjeta');
+
+  function seek(t) {
+    const b0 = beat.idea ?? 0, b1 = beat.giro ?? C.duracion / 2;
+
+    // Beat 1: las palabras suben desde su máscara en escalón y el título aterriza quieto.
+    palabras.forEach((el, i) => {
+      const p = M.curva.entrada(M.progreso(M.escalon(t, b0 + 0.2, i, 0.09), 0, M.dur.entrada));
+      M.set(el, { y: (1 - p) * H * 0.1 });
+    });
+    // Salida del título: acelerada y más corta que la entrada.
+    const ps = M.curva.salida(M.progreso(t, b1, M.dur.salida));
+    M.set(titulo, { y: -ps * H * 0.06, o: 1 - ps });
+
+    // La línea crece bajo el título (carry) y en el giro se abre en la tarjeta.
+    const crece = M.tramo(t, b0 + 0.75, 0.6, 2, W * 0.24, M.curva.apoyo);
+    const abre = M.curva.cambio(M.progreso(t, b1 + 0.05, M.dur.cambio));
+    const ancho = M.lerp(crece, W * 0.52, abre);
+    linea.style.width = ancho + 'px';
+    M.set(linea, { x: -ancho / 2, y: M.lerp(0, -H * 0.04 - 2, abre), o: crece > 3 ? 1 - abre : 0 });
+
+    const pt = M.curva.apoyo(M.progreso(t, b1 + 0.45, M.dur.apoyo));
+    tarjeta.style.clipPath = `inset(0 0 ${(1 - pt) * 100}% 0)`;
+    M.set(tarjeta, { x: -W * 0.26, y: -H * 0.04 + (1 - pt) * 12, o: abre > 0.95 ? 1 : 0 });
+  }
+  // ---- fin del ejemplo ----
+
+  window.__toma = {
+    duracion: C.duracion,
+    seek,
+    // Momentos que suenan: `toma sonido` les pone el efecto un frame después. efecto = nombre en sonido.json.
+    eventos: [{ t: (beat.giro ?? C.duracion / 2) + 0.05, efecto: 'golpe' }],
+    listo: (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => seek(0)),
+  };
+
+  // Vista previa: ?t=3.2 fija un instante; ?play reproduce en loop (el render nunca usa esto).
+  const q = new URLSearchParams(location.search);
+  if (q.has('t')) window.__toma.listo.then(() => seek(parseFloat(q.get('t'))));
+  else if (q.has('play')) window.__toma.listo.then(() => {
+    const t0 = performance.now();
+    (function loop() { seek(((performance.now() - t0) / 1000) % C.duracion); requestAnimationFrame(loop); })();
+  });
+  else seek(0);
+})();
+</script>
+</body>
+</html>

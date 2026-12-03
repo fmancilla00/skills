@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>ui</title>
+<style>
+  body { margin: 0; width: 1280px; height: 800px; background: #fafafa; }
+  #menu { position: absolute; left: 400px; top: 200px; width: 320px; height: 360px; border-radius: 12px; background: #fff; box-shadow: 0 8px 30px #0002; }
+  #aviso { position: absolute; left: 900px; top: 680px; width: 300px; height: 64px; border-radius: 10px; background: #222; }
+</style></head>
+<body>
+  <div id="menu" data-anim="menu"></div>
+  <div id="aviso" data-anim="aviso"></div>
+<script>
+  // Interfaz con teatro: el menú tarda 700 ms, retrocede antes de abrir y rebota fuerte.
+  document.getElementById('menu').animate(
+    [{ transform: 'translateY(-160px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }],
+    { duration: 700, delay: 200, easing: 'cubic-bezier(0.5, -0.6, 0.3, 1.8)', fill: 'both' });
+  // El aviso, en cambio, está bien: 220 ms, desacelera, sin rebote.
+  document.getElementById('aviso').animate(
+    [{ transform: 'translateY(24px) scale(0.95)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: 220, delay: 1200, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)', fill: 'both' });
+</script>
+</body></html>

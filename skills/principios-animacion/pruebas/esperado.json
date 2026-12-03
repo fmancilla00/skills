@@ -1,0 +1,29 @@
+[
+  {
+    "archivo": "slop.html",
+    "registro": "motion",
+    "alertas": [
+      "Slow in / slow out",
+      "Llegadas",
+      "Timing",
+      "Duración según distancia",
+      "Overlap",
+      "Staging",
+      "Entradas",
+      "Salidas más cortas que entradas"
+    ]
+  },
+  {
+    "archivo": "vivo.html",
+    "registro": "motion",
+    "alertas": []
+  },
+  {
+    "archivo": "ui.html",
+    "registro": "ui",
+    "alertas": [
+      "Follow-through",
+      "UI"
+    ]
+  }
+]

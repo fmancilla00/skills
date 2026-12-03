@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# Investigación de trabajo: no se publica
+research_notes/
+reports/
+node_modules/
