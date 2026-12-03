@@ -94,7 +94,7 @@ def buscar_design_md(rutas):
 def scan(rutas):
     easings, duraciones = [], []
     hallazgos = {k: [] for k in ("bucle", "remotion_css", "remotion_random", "remotion_timer",
-                                 "fade_slide", "fuentes", "violeta", "glass", "neon", "linear")}
+                                 "fade_slide", "fuentes", "violeta", "glass", "neon", "borde_acento", "linear")}
 
     def anotar(clave, archivo, texto, m, nota=None):
         hallazgos[clave].append({"archivo": os.path.relpath(archivo), "linea": linea_de(texto, m.start()),
@@ -154,6 +154,13 @@ def scan(rutas):
             anotar("glass", archivo, texto, m)
         for m in re.finditer(r"(?:box|text)-shadow\s*:\s*0\s+0\s+(?:[2-9]\d|\d{3})px|(?:boxShadow|textShadow)\s*:\s*['\"]0 0 (?:[2-9]\d|\d{3})px|\bshadow-(?:indigo|violet|purple|fuchsia|cyan)-\d{3}", texto):
             anotar("neon", archivo, texto, m)
+        # Borde de acento en un solo lado (arriba o izquierda) sobre una caja con border-radius: firma de AI UI slop.
+        for m in re.finditer(r"\{[^{}]{0,400}?\b(?:border-(?:top|left)|borderTop|borderLeft)\s*:\s*[^;}\n]+?[^{}]{0,400}?\b(?:border-radius|borderRadius)\s*:\s*(?!0(?:px|%|rem|em)?\b)[^;}\n]+?[^{}]{0,200}\}", texto):
+            anotar("borde_acento", archivo, texto, m, "borde de acento en un solo lado con border-radius")
+        for m in re.finditer(r"\{[^{}]{0,400}?\b(?:border-radius|borderRadius)\s*:\s*(?!0(?:px|%|rem|em)?\b)[^;}\n]+?[^{}]{0,400}?\b(?:border-(?:top|left)|borderTop|borderLeft)\s*:\s*[^;}\n]+?[^{}]{0,200}\}", texto):
+            anotar("borde_acento", archivo, texto, m, "borde de acento en un solo lado con border-radius")
+        for m in re.finditer(r"""class(?:Name)?\s*=\s*["'][^"']*(?:\bborder-[tl]-[248]\b[^"']*\brounded(?:-[\w\[\]]+)?\b|\brounded(?:-[\w\[\]]+)?\b[^"']*\bborder-[tl]-[248]\b)[^"']*["']""", texto):
+            anotar("borde_acento", archivo, texto, m, "border-t/border-l con rounded (Tailwind)")
 
     chequeos = []
 
@@ -211,6 +218,8 @@ def scan(rutas):
     lista("violeta", "Degradados índigo/violeta", 1, "Si no es color de marca, salí del 'vibecode purple'.")
     lista("glass", "Glassmorphism (backdrop blur)", 2, "Vidrio esmerilado como default es firma de slop.", "info")
     lista("neon", "Brillos neón (sombras 0 0 Npx)", 2, "Sacá el glow salvo que sea parte del concepto.", "info")
+    lista("borde_acento", "Borde de acento en un solo lado sobre caja redondeada", 1,
+          "Una franja border-top/border-left sobre una tarjeta con border-radius es firma de AI UI slop: usá borde parejo en los 4 lados o quitá el radio.")
 
     alertas = sum(1 for c in chequeos if c["estado"] == "alerta")
     return {"archivos": len(archivos), "alertas": alertas, "chequeos": chequeos}

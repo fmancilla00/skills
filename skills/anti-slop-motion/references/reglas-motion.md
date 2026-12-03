@@ -19,7 +19,7 @@ Contratos numéricos por rol. Son el default cuando el DESIGN.md no dice otra co
 
 ## 1. Las dos formas de slop
 
-**Estética ("AI UI slop").** Modo oscuro permanente, degradados índigo/violeta, tarjetas de vidrio esmerilado con brillo neón, íconos genéricos de Lucide, grillas bento forzadas, Inter o Geist. Y su segunda ola, igual de reconocible: Space Grotesk o Instrument Serif sobre crema con grano. Ninguno de estos recursos está prohibido en sí; lo que delata es usarlos porque sí. Si aparecen, que sea porque el DESIGN.md los eligió.
+**Estética ("AI UI slop").** Modo oscuro permanente, degradados índigo/violeta, tarjetas de vidrio esmerilado con brillo neón, tarjetas redondeadas con borde grueso de acento solo arriba (`border-top`) o a la izquierda (`border-left`), íconos genéricos de Lucide, grillas bento forzadas, Inter o Geist. Y su segunda ola, igual de reconocible: Space Grotesk o Instrument Serif sobre crema con grano. Ninguno de estos recursos está prohibido en sí; lo que delata es usarlos porque sí. Si aparecen, que sea porque el DESIGN.md los eligió.
 
 **Cinética.** La misma curva (`power2.out`, `ease-in-out`) a 0,5 s en todo. Cada elemento entra con fade + 20–40 px hacia arriba. Staggers robóticos uno detrás de otro sin solape. Títulos que después de entrar flotan, laten o "respiran" en bucle. Rebotes caricaturescos en una pieza seria. Movimiento lineal. Rotaciones sobre el centro de la caja cuando el pivote real está en otro lado.
 

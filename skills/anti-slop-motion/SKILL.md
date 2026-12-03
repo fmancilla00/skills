@@ -53,7 +53,7 @@ No declares la pieza terminada porque "debería verse bien". Verificá con herra
    python3 scripts/audit_motion.py scan src/
    ```
 
-   Detecta monocultivo de easing, duraciones uniformes, entradas fade+slide repetidas, bucles infinitos sobre títulos, CSS transitions en Remotion, aleatoriedad sin semilla, tipografías y paletas por defecto, glassmorphism y falta de DESIGN.md. Marca candidatos: si algo está decidido en el DESIGN.md, ignoralo.
+   Detecta monocultivo de easing, duraciones uniformes, entradas fade+slide repetidas, bucles infinitos sobre títulos, CSS transitions en Remotion, aleatoriedad sin semilla, tipografías y paletas por defecto, glassmorphism, bordes de acento en un solo lado sobre cajas redondeadas (`border-top`/`border-left` + `border-radius`) y falta de DESIGN.md. Marca candidatos: si algo está decidido en el DESIGN.md, ignoralo.
 
 2. **Grilla de ritmo** cuando hay música:
 
