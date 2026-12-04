@@ -80,9 +80,11 @@ export async function comando(argv) {
     scripts: {
       preview: `${cli} preview`,
       check: `${cli} check`,
-      stills: `${cli} stills`,
+      planilla: `${cli} planilla`,
+      stills: `${cli} planilla`,
       sonido: `${cli} sonido`,
       render: `${cli} render`,
+      borrador: `${cli} render`,
       final: `${cli} render --final`,
     },
     devDependencies: VERSIONES,
@@ -107,11 +109,11 @@ Pieza de motion armada con [toma](https://github.com/fmancilla00/skills/tree/mai
 
 \`\`\`bash
 npm run preview   # vista previa en el navegador (?t=3.2 fija un instante, ?play reproduce)
-npm run check     # verifica DESIGN.md, código y movimiento medido
-npm run stills    # hoja de contacto de los beats
+npm run check     # verifica DESIGN.md, código y movimiento medido (reusa el resultado si nada cambió)
+npm run planilla  # 1 · todas las escenas en una imagen: se mira antes de renderizar
 npm run sonido    # mezcla música + efectos, sincronizada y a -14 LUFS
-npm run render    # borrador 1080p con motion blur
-npm run final     # 4K60, solo cuando el corte está aprobado
+npm run borrador  # 2 · 360p sin blur, en segundos: ritmo y cortes
+npm run final     # 3 · 1080p con motion blur, cuando el borrador está aprobado
 \`\`\`
 `);
 

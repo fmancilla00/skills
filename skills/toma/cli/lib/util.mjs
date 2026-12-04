@@ -77,7 +77,8 @@ export function escribirConfigJs(raiz, cfg) {
   const datos = { ancho: cfg.ancho, alto: cfg.alto, fps: cfg.fps, duracion: cfg.duracion, beats: cfg.beats };
   const js = `// Generado por toma desde toma.json. No editar: cambiá toma.json.\nwindow.TOMA_CONFIG = ${JSON.stringify(datos, null, 2)};\n`;
   const ruta = path.join(raiz, 'toma.config.js');
-  if (!fs.existsSync(ruta) || fs.readFileSync(ruta, 'utf8') !== js) fs.writeFileSync(ruta, js);
+  // Con git en autocrlf el archivo puede estar en CRLF: se compara sin los finales de línea para no reescribirlo.
+  if (!fs.existsSync(ruta) || fs.readFileSync(ruta, 'utf8').replace(/\r\n/g, '\n') !== js) fs.writeFileSync(ruta, js);
 }
 
 // Carga un paquete instalado en el proyecto (playwright, pngjs, ffmpeg-static).

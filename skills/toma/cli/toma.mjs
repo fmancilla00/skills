@@ -23,12 +23,16 @@ Uso: toma <comando> [opciones]
                       (+1 frame, sala común, música agachada, pegamento, -14 LUFS / -1 dBTP) → render/mezcla.wav
                       --paleta (escuchar los materiales)  --espectro (espectrograma de la mezcla)
   preview             sirve la composición: ?play reproduce, ?t=2.5 fija un instante   --puerto 4173
-  stills              hoja de contacto de cada beat   --tiempos 0.5,2,4  --salida hoja.png
+  planilla            todas las escenas en una imagen (.toma/planilla.png), elegidas por lo que pasa en pantalla:
+                      se mira antes de renderizar   --max 30  --columnas 6  --ancho 300  --tiempos 0.5,2,4 (a mano)
+                      (stills es el mismo comando)
   check               la puerta antes de mostrar: DESIGN.md, plantilla, contrato f(t), look, cadencia,
-                      quietud, continuidad entre beats, títulos quietos, cuadro y legibilidad
-                      --rapido (sin navegador)  --paso 0.1  --json
-  render              borrador 1080p con motion blur (usa la mezcla si existe)   --final (4K60)  --audio x.mp3  --escala 0.333 (360p rápido)
-                      --desde 2 --hasta 6 (un tramo)  --salida archivo.mp4
+                      quietud, continuidad entre beats, títulos quietos, cuadro, legibilidad y lectura quieta.
+                      Reparte la sonda en procesos y reusa el resultado si nada cambió
+                      --rapido (sin navegador)  --paso 0.1  --json  --forzar  --trabajadores N
+  render              borrador 360p sin blur, repartido en procesos (usa la mezcla si existe)
+                      --final (1080p con motion blur: el que se publica)  --4k (4K60)  --audio x.mp3
+                      --desde 2 --hasta 6 (un tramo)  --salida archivo.mp4  --trabajadores N  --escala --fps --obturador
   instalar-comando    crea ~/.local/bin/toma para llamarlo como \`toma\`
 
 Todos los comandos salvo init se corren dentro del proyecto (buscan toma.json hacia arriba).`;
@@ -45,7 +49,8 @@ async function main() {
     case 'capturar': return (await import('./lib/herramientas.mjs')).capturar(resto);
     case 'beats': return (await import('./lib/herramientas.mjs')).beats(resto);
     case 'preview': return (await import('./lib/herramientas.mjs')).preview(resto);
-    case 'stills': return (await import('./lib/herramientas.mjs')).stills(resto);
+    case 'planilla': case 'stills': return (await import('./lib/planilla.mjs')).comando(resto);
+    case '_sonda': return (await import('./lib/check.mjs')).comandoSonda(resto);
     case 'check': return (await import('./lib/check.mjs')).comando(resto);
     case 'render': return (await import('./lib/render.mjs')).comando(resto);
     case 'instalar-comando': {

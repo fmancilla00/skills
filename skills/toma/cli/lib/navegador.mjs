@@ -29,17 +29,31 @@ export async function abrir(raiz, cfg, { escala = 1, ancho, alto } = {}) {
   const { chromium } = requerirDelProyecto(raiz, 'playwright');
   const server = await servir(raiz);
   const { port } = server.address();
+  const base = ['--force-color-profile=srgb', '--disable-lcd-text', '--font-render-hinting=none'];
+  // Chromium completo con la placa de video: el headless shell dibuja el WebGL con SwiftShader (CPU), ~5× más lento.
+  const gpu = ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-gpu-rasterization',
+               ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : ['--use-angle=gl'])];
   let browser;
   try {
-    browser = await chromium.launch({ args: ['--force-color-profile=srgb', '--disable-lcd-text', '--font-render-hinting=none'] });
-  } catch (e) {
-    server.close();
-    fallar(`no pude abrir Chromium (${e.message.split('\n')[0]}). Corré \`npx playwright install chromium\` en el proyecto.`);
+    browser = await chromium.launch({ channel: 'chromium', args: [...base, ...gpu] });
+  } catch {
+    try {
+      browser = await chromium.launch({ args: base });
+    } catch (e) {
+      server.close();
+      fallar(`no pude abrir Chromium (${e.message.split('\n')[0]}). Corré \`npx playwright install chromium\` en el proyecto.`);
+    }
   }
   const page = await browser.newPage({ viewport: { width: ancho || cfg.ancho, height: alto || cfg.alto }, deviceScaleFactor: escala });
   const errores = [];
   page.on('pageerror', (e) => errores.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
+  // "Failed to load resource" no dice qué falta: el 404 se anota con su ruta desde la respuesta.
+  page.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errores.push(m.text()); });
+  // Lo que la composición pide con ?opcional puede no existir todavía (una voz sin generar): ese 404 no es un error.
+  page.on('response', (r) => {
+    const u = new URL(r.url());
+    if (r.status() >= 400 && !u.searchParams.has('opcional')) errores.push(`${r.status()} ${decodeURIComponent(u.pathname)}`);
+  });
   await page.goto(`http://127.0.0.1:${port}/${cfg.comp}?render`, { waitUntil: 'load' });
   try {
     await page.waitForFunction(() => window.__toma && typeof window.__toma.seek === 'function', null, { timeout: 15000 });
@@ -48,9 +62,17 @@ export async function abrir(raiz, cfg, { escala = 1, ancho, alto } = {}) {
     await cerrar({ browser, server });
     fallar(`la composición no expone window.__toma.seek. Errores en la página: ${errores.join(' | ') || 'ninguno'}`);
   }
+  const cdp = await page.context().newCDPSession(page);
+  // CDP captura en px CSS e ignora deviceScaleFactor: la escala va en el clip.
+  const clip = escala === 1 ? undefined : { x: 0, y: 0, width: ancho || cfg.ancho, height: alto || cfg.alto, scale: escala };
   return {
     page, browser, server, errores,
     async seek(t) { await page.evaluate((x) => window.__toma.seek(x), t); },
+    // PNG por CDP con compresión rápida: mismos píxeles que page.screenshot, sin el costo de comprimir fuerte.
+    async captura() {
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, ...(clip && { clip }) });
+      return Buffer.from(data, 'base64');
+    },
   };
 }
 

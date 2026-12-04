@@ -275,7 +275,7 @@ export async function comando(argv) {
   const m = bus(ffmpeg, S, { secoWav, salaWav, musica, raiz, dur: cfg.duracion, salida: destino, tmpDir });
   if (a.espectro) espectrograma(ffmpeg, destino, path.join(tmpDir, 'mezcla.png'));
 
-  cfg.mezcla = path.relative(raiz, destino);
+  cfg.mezcla = path.relative(raiz, destino).split(path.sep).join("/");   // con / para que el json sirva en cualquier sistema
   escribirJSON(path.join(raiz, 'toma.json'), cfg);
   escribirJSON(path.join(tmpDir, 'sonido.json'), { eventos: detalle, medicion: m, avisos });
 

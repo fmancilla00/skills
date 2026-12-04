@@ -1,6 +1,6 @@
 ---
 name: toma
-description: Arma, compone, verifica y renderiza videos cortos de motion (lanzamientos, teasers, demos de producto, kinetic type, 8–60 s) como una sola toma continua en HTML, donde cada beat nace del anterior en vez de reemplazarlo como en un PowerPoint. Trae una CLI que arma el proyecto, mide referencias y música (tempo, compases, drop), captura UI real, sortea looks fuera de los defaults, sintetiza efectos y los mezcla por un bus fijo a -14 LUFS, mide continuidad entre beats, quietud, títulos que flotan y legibilidad, y renderiza con motion blur real a 1080p o 4K60. Usala siempre que alguien pida un video de producto, un promo, una intro animada, un video para redes de una app o skill, una animación de lanzamiento, o diga que una animación "parece una presentación", "es genérica", "no tiene ritmo" o "se ve hecha con IA".
+description: Arma, compone, verifica y renderiza videos cortos de motion (lanzamientos, teasers, demos de producto, kinetic type, 8–60 s) como una sola toma continua en HTML, donde cada beat nace del anterior en vez de reemplazarlo como en un PowerPoint. Trae una CLI que arma el proyecto, mide referencias y música (tempo, compases, drop), captura UI real, sortea looks fuera de los defaults, sintetiza efectos y los mezcla por un bus fijo a -14 LUFS, mide continuidad entre beats, quietud, títulos que flotan y legibilidad, y renderiza en procesos paralelos: planilla de escenas, borrador 360p en segundos y final 1080p con motion blur real. Usala siempre que alguien pida un video de producto, un promo, una intro animada, un video para redes de una app o skill, una animación de lanzamiento, o diga que una animación "parece una presentación", "es genérica", "no tiene ritmo" o "se ve hecha con IA".
 license: MIT
 metadata:
   version: "0.2.0"
@@ -33,6 +33,8 @@ cd <carpeta> && toma doctor
 `init` crea `toma.json` (tamaño, fps, duración, beats: la única fuente de verdad), `DESIGN.md`, `comp.html`, `motion.js`, `look.css`, `assets/`, `refs/` y `.claude/launch.json` para la vista previa. Si `doctor` marca algo, aplicá el arreglo que propone (por ejemplo `npx playwright install chromium`).
 
 ### 2 · Brief y concepto en DESIGN.md
+
+**Si el proyecto tiene una marca** (un DESIGN.md de marca, temas propios, formatos), los pasos 2 y 3 se achican: el look, la tipografía, la personalidad de movimiento y el sonido ya están decididos ahí, y el DESIGN.md de la pieza dice solo de qué trata y en qué se aparta. La regla de abajo de "nunca repetir el look" es para piezas sueltas; en una serie, la identidad es lo que se repite a propósito.
 
 Completá cada `<completar>` de `DESIGN.md`. Lo central es el concepto: escribí **tres ideas distintas** de una oración, elegí una y decí por qué. Una buena idea de toma se puede contar como una transformación continua ("el cursor se vuelve la ventana, la ventana se pliega en el celular, el celular se vuelve el logo"), no como una lista de pantallas.
 
@@ -73,6 +75,8 @@ toma musica assets/tema.mp3 --aplicar    # guarda el audio y pone un beat por co
 
 Usá los cortes del tema para las pausas de la imagen y el drop para el golpe principal. Después variá los largos: beats iguales son cadencia de diapositiva y `check` lo marca. Sin archivo, `toma beats --bpm N` arma la grilla a mano.
 
+**Con voz en off, la voz manda.** El largo de la pieza es el de la voz, cada beat cae sobre una palabra (no sobre un porcentaje de la línea: `T.gol = palabra(4, 'gol')`, con los tiempos por palabra que da el TTS o un alineador) y entre línea y línea va una respiración de ~0,45 s. Así, si cambia la voz, se releen los tiempos y la pieza no se rediseña. Lo que dice la voz va también en pantalla, como un riel de subtítulos encima de la imagen, sin reservarle una franja.
+
 ### 5 · Composición
 
 Leé [references/contrato.md](references/contrato.md) antes de escribir `comp.html`: explica el contrato de `window.__toma`, los atributos que se miden y la API de `motion.js`.
@@ -82,20 +86,26 @@ Leé [references/contrato.md](references/contrato.md) antes de escribir `comp.ht
 - Elegí curvas por rol (`M.curva.entrada`, `salida`, `apoyo`, `cambio`, `ui`), no una para todo.
 - Si está la skill `principios-animacion`, el proyecto trae `vida.js` (`window.V`): anticipación, pasada, arcos, squash con área constante, overlap y duraciones por intención como funciones de t. Leé su SKILL.md para decidir qué principios trabajan en esta pieza.
 - Marcá con `data-track` lo que se mueve y lo que cruza cortes, con `data-role="titulo"` los títulos, con `data-leer` el texto que hay que leer.
+- **Mientras se lee, quieto.** La cámara llega a lo que hay que leer y se queda; el acercamiento lento va entre lecturas. Un push-in de varios segundos sobre texto lo hace temblar en el render, porque cada cuadro lo vuelve a rasterizar a otra fracción de píxel (`check` lo mide como *Lectura quieta*).
+- Lo que todavía puede no existir (un audio sin generar, un manifiesto) pedilo con `?opcional` en la URL: `check` no cuenta ese 404 como error.
 - Vista previa: `toma preview` (o el launch.json), con `?play` o `?t=3.2`.
 
 ### 6 · Verificación
 
 ```bash
-toma check          # puerta: tiene que pasar antes de mostrar nada
-toma stills         # hoja de contacto en .toma/stills.png: abrila y mirala
+toma check          # puerta: tiene que pasar antes de mostrar nada (si nada cambió, reusa el resultado al instante)
+toma planilla       # todas las escenas en una imagen, .toma/planilla.png: abrila y mirala
 ```
 
-`check` revisa: DESIGN.md sin pendientes, restos de plantilla, contrato f(t), tipografías por defecto, contraste, cadencia de beats, quietud medida en píxeles, **continuidad** (qué elemento cruza cada corte), títulos que nunca aterrizan o que oscilan, títulos fuera de cuadro o de la zona segura en vertical, tamaño y tiempo de lectura del texto, y errores de consola. Si está instalada la skill `anti-slop-motion`, suma su escaneo de código; si está `principios-animacion`, suma la medición cuadro a cuadro de los 12 principios y deja el gráfico de espaciado en `.principios/espaciado.png`.
+La planilla elige las escenas por lo que pasa en pantalla (el último instante de cada tramo quieto, más cuadros en los movimientos largos y al menos uno por beat) y descarta las que se ven iguales. Se arma con la misma sonda de `check`, así que después de un check sale en segundos. Es lo primero que se muestra: una escena que no se entiende quieta tampoco se va a entender en movimiento.
+
+`check` reparte la sonda en procesos (la composición es f(t)), captura a un cuarto de resolución porque esas capturas solo miden quietud, y corre la medición de principios al mismo tiempo. Si un formato justifica que un chequeo no aplique (por ejemplo, la continuidad en un relato que corta entre aparatos), se apaga en `toma.json` con su motivo: `"reglas": { "continuidad": false }, "reglas_motivo": { "continuidad": "..." }`. Sigue apareciendo en el reporte como info. Los umbrales se cambian igual, con `"umbrales"`.
+
+`check` revisa: DESIGN.md sin pendientes, restos de plantilla, contrato f(t), tipografías por defecto, contraste, cadencia de beats, quietud medida en píxeles, **continuidad** (qué elemento cruza cada corte), títulos que nunca aterrizan o que oscilan, títulos fuera de cuadro o de la zona segura en vertical, tamaño y tiempo de lectura del texto, **lectura quieta** (texto entero que se desliza despacio, como bajo un push-in lento: en el render tiembla) y errores de consola. Si está instalada la skill `anti-slop-motion`, suma su escaneo de código; si está `principios-animacion`, suma la medición cuadro a cuadro de los 12 principios y deja el gráfico de espaciado en `.principios/espaciado.png`.
 
 Si una alerta te parece un falso positivo, explicáselo al usuario con el dato. No la esquives sacando `data-track` o `data-leer`: eso apaga la medición, no arregla la pieza.
 
-Después de `check`, mirá la hoja de contacto con tus propios ojos (leé la imagen) y preguntate qué corte sigue pareciendo de plantilla.
+Después de `check`, mirá la planilla con tus propios ojos (leé la imagen) y preguntate qué corte sigue pareciendo de plantilla.
 
 ### 7 · Sonido
 
@@ -132,18 +142,21 @@ El reporte marca densidad excesiva (más de 4 efectos por segundo), efectos igua
 
 Ajustá con `db`, `intensidad` (0–1), `pan_a` (barrido de paneo) y `sala`. Todo lo demás que lleve el evento (`largo`, `tono`, `f`, `animo`, `golpe`, `notas`…) llega al material como parámetro. Los parámetros de cada material están en [references/contrato.md](references/contrato.md).
 
-### 8 · Render
+### 8 · Render: imagen, 360, 1080
 
 ```bash
-toma render                      # borrador 1080p, obturador 180°, motion blur por submuestras en luz lineal
+toma planilla                    # 1 · imagen: todas las escenas, antes de renderizar nada
+toma render                      # 2 · borrador 360p sin blur, repartido en procesos: segundos
+toma render --final              # 3 · 1080p con obturador 180° y motion blur: el que se publica
 toma render --desde 4 --hasta 7  # solo un tramo, para revisar un corte
-toma render --escala 0.333       # 360p para revisar el ritmo rápido (no para publicar)
 toma render --audio otra.wav     # por defecto usa render/mezcla.wav, o la música cruda de toma.json
-toma render --final              # 4K60: solo con el corte aprobado por el usuario
+toma render --4k                 # 4K60, solo si una red lo aprovecha y el corte está aprobado
 ```
 
-Mostrá el borrador al usuario. El final se renderiza cuando lo aprueba.
+El render reparte el tiempo entre procesos (cada uno con su Chromium y su tramo), los pega sin recodificar y suma el audio. `--trabajadores N` fija cuántos; por defecto, la mitad de los núcleos hasta 8, según la memoria libre. En el borrador los cuadros van directo a ffmpeg; con blur, un cuadro quieto se captura una sola vez.
+
+Mostrá la planilla, después el borrador. El final se renderiza cuando el usuario aprueba el borrador.
 
 ## Qué entregar
 
-El MP4 (borrador o final, con la mezcla), la hoja de contacto y una línea con el resultado de `toma check`. Si quedó alguna alerta sin resolver, decí cuál y por qué.
+La planilla, el MP4 (borrador 360 o final 1080, con la mezcla) y una línea con el resultado de `toma check`. Si quedó alguna alerta sin resolver, decí cuál y por qué.
