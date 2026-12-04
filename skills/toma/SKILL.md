@@ -137,6 +137,7 @@ Ajustá con `db`, `intensidad` (0–1), `pan_a` (barrido de paneo) y `sala`. Tod
 ```bash
 toma render                      # borrador 1080p, obturador 180°, motion blur por submuestras en luz lineal
 toma render --desde 4 --hasta 7  # solo un tramo, para revisar un corte
+toma render --escala 0.333       # 360p para revisar el ritmo rápido (no para publicar)
 toma render --audio otra.wav     # por defecto usa render/mezcla.wav, o la música cruda de toma.json
 toma render --final              # 4K60: solo con el corte aprobado por el usuario
 ```

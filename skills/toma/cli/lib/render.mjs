@@ -19,14 +19,15 @@ const A_SRGB = new Uint8Array(PASOS + 1).map((_, i) => {
 
 export async function comando(argv) {
   const a = args(argv, { final: 'bool', fps: 'val', obturador: 'val', muestras: 'val', salida: 'val',
-                         audio: 'val', desde: 'val', hasta: 'val' });
+                         audio: 'val', desde: 'val', hasta: 'val', escala: 'val' });
   const { raiz, cfg } = leerProyecto();
   const { PNG } = requerirDelProyecto(raiz, 'pngjs');
   const ffmpeg = requerirDelProyecto(raiz, 'ffmpeg-static');
 
   const final = !!a.final;
   const fps = Number(a.fps || (final ? 60 : cfg.fps));
-  const escala = final ? 2 : 1;
+  // --escala 0.333 da un 360p para revisar rápido; el final siempre es 2 (4K desde 1080p).
+  const escala = a.escala ? Number(a.escala) : final ? 2 : 1;
   const obturador = Number(a.obturador ?? 180);            // grados; 0 = sin blur
   const muestras = obturador > 0 ? Number(a.muestras || (final ? 8 : 4)) : 1;
   const desde = Number(a.desde || 0), hasta = Number(a.hasta || cfg.duracion);
@@ -37,7 +38,8 @@ export async function comando(argv) {
   if (audio && !fs.existsSync(path.resolve(raiz, audio))) fallar(`no encuentro el audio ${audio}`);
   fs.mkdirSync(path.dirname(salida), { recursive: true });
 
-  const W = cfg.ancho * escala, H = cfg.alto * escala;
+  const par = (x) => 2 * Math.round(x / 2);              // yuv420p pide lados pares
+  const W = par(cfg.ancho * escala), H = par(cfg.alto * escala);
   const total = Math.round((hasta - desde) * fps);
   const abierto = (obturador / 360) / fps;                 // segundos que el obturador queda abierto
 
@@ -50,7 +52,7 @@ export async function comando(argv) {
   const termino = new Promise((ok, mal) => enc.on('close', (c) => (c === 0 ? ok() : mal(new Error(`ffmpeg salió con ${c}`)))));
   const escribir = (buf) => new Promise((ok) => (enc.stdin.write(buf) ? ok() : enc.stdin.once('drain', ok)));
 
-  const s = await abrir(raiz, cfg, { escala });
+  const s = await abrir(raiz, cfg, { escala: W / cfg.ancho });   // la escala exacta que da W × H
   const acum = new Float32Array(W * H * 3);
   const salidaFrame = Buffer.alloc(W * H * 4);
   const t0 = Date.now();

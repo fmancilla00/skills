@@ -27,7 +27,7 @@ Uso: toma <comando> [opciones]
   check               la puerta antes de mostrar: DESIGN.md, plantilla, contrato f(t), look, cadencia,
                       quietud, continuidad entre beats, títulos quietos, cuadro y legibilidad
                       --rapido (sin navegador)  --paso 0.1  --json
-  render              borrador 1080p con motion blur (usa la mezcla si existe)   --final (4K60)  --audio x.mp3
+  render              borrador 1080p con motion blur (usa la mezcla si existe)   --final (4K60)  --audio x.mp3  --escala 0.333 (360p rápido)
                       --desde 2 --hasta 6 (un tramo)  --salida archivo.mp4
   instalar-comando    crea ~/.local/bin/toma para llamarlo como \`toma\`
 
