@@ -67,7 +67,13 @@ export function movimientos(datos) {
       const ult = tramos[tramos.length - 1];
       if (ult && i - ult[1] <= U.huecoCuadros) ult[1] = i + 1; else tramos.push([i, i + 1]);
     }
-    for (const [i0, i1] of tramos) {
+    for (let [i0, i1] of tramos) {
+      // Un elemento oculto (display:none, o su plano) mide una caja en 0,0: el movimiento empieza en la primera muestra
+      // visible y termina en la última. Si no, aparecer en su lugar se lee como un viaje desde la esquina.
+      while (i0 < i1 && S[i0].o < 0.05 && S[i0 + 1].o < 0.05) i0++;
+      if (i0 < i1 && S[i0].o < 0.05 && S[i0].cx === 0 && S[i0].cy === 0) i0++;
+      while (i1 > i0 && S[i1].o < 0.05 && S[i1 - 1].o < 0.05) i1--;
+      if (i1 > i0 && S[i1].o < 0.05 && S[i1].cx === 0 && S[i1].cy === 0) i1--;
       if (i1 - i0 < 2) continue;
       const P = S.slice(i0, i1 + 1);
       const a = P[0], z = P[P.length - 1];

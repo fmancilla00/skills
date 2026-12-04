@@ -112,14 +112,21 @@ export async function muestrear(objetivo, { fps = 30, sel, desde = 0, hasta, anc
 
     const muestras = [];
     const paso = 1 / fps;
-    for (let i = 0, t = desde; t <= fin + 1e-9; i++, t = desde + i * paso) {
-      const fila = await page.evaluate(async ({ t, modo }) => {
+    const ts = [];
+    for (let i = 0, t = desde; t <= fin + 1e-9; i++, t = desde + i * paso) ts.push(t);
+    // Con un reloj propio (toma o __seek), leer cajas y estilos ya fuerza el layout: no hace falta esperar un
+    // cuadro de pantalla, y se miden muchos instantes por llamada. GSAP y Web Animations sí esperan el cuadro.
+    const lote = info.modo === 'toma' || info.modo === 'seek' ? 60 : 1;
+    for (let i = 0; i < ts.length; i += lote) {
+      const filas = await page.evaluate(async ({ tiempos, modo }) => {
+        const out = [];
+        for (const t of tiempos) {
         if (modo === 'toma') await window.__toma.seek(t);
         else if (modo === 'seek') await window.__seek(t);
         else if (modo === 'gsap') window.gsap.globalTimeline.seek(t, false);
         else document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t * 1000; });
-        await new Promise((r) => requestAnimationFrame(() => r()));
-        return window.__pa_els.map((el) => {
+        if (modo !== 'toma' && modo !== 'seek') await new Promise((r) => requestAnimationFrame(() => r()));
+        out.push(window.__pa_els.map((el) => {
           let o = 1;
           for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
             const cs = getComputedStyle(e);
@@ -133,9 +140,11 @@ export async function muestrear(objetivo, { fps = 30, sel, desde = 0, hasta, anc
           return { cx: r.x + r.width / 2, cy: r.y + r.height / 2, w: r.width, h: r.height,
                    bw: el.offsetWidth || r.width, bh: el.offsetHeight || r.height,
                    sx, sy: sx ? det / sx : 0, rot: Math.atan2(m.b, m.a) * 180 / Math.PI, o };
-        });
-      }, { t, modo: info.modo });
-      muestras.push({ t: +t.toFixed(5), els: fila });
+        }));
+        }
+        return out;
+      }, { tiempos: ts.slice(i, i + lote), modo: info.modo });
+      filas.forEach((fila, k) => muestras.push({ t: +ts[i + k].toFixed(5), els: fila }));
     }
     return { modo: info.modo, info, fps, desde, hasta: fin, ancho: vw, alto: vh, nombres, muestras, errores };
   } finally {
